@@ -558,3 +558,18 @@ select:focus, input:focus {
   .upgrade-banner .btn-emerald { width: 100%; }
   .paywall { padding: 20px 16px; }
 }
+
+/* ---------- Fee-accuracy controls ---------- */
+.inline-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -2px 0 2px 25px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.inline-sub input { width: 70px; padding: 5px 8px; font-size: 13.5px; }
+.field-top-gap { margin-top: 14px; }
+.fee-row.fee-total { border-top: 1px solid var(--border-clay); border-bottom: none; font-weight: 600; }
+.fee-row.fee-tax { color: var(--text-secondary); }
+.fee-breakdown .field-hint { margin-top: 6px; }

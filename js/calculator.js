@@ -1,23 +1,4 @@
-/* Etsy Profit Calculator — category-aware, advisor-tone */
-
-const COUNTRIES = [
-  { name: "United States", procRate: 0.030, procFixed: 0.25, regFee: 0.0000, vat: 0 },
-  { name: "Canada", procRate: 0.030, procFixed: 0.25, regFee: 0.0115, vat: 0 },
-  { name: "United Kingdom", procRate: 0.040, procFixed: 0.20, regFee: 0.0032, vat: 20 },
-  { name: "Germany", procRate: 0.040, procFixed: 0.30, regFee: 0.0000, vat: 19 },
-  { name: "France", procRate: 0.040, procFixed: 0.30, regFee: 0.0047, vat: 20 },
-  { name: "Italy", procRate: 0.040, procFixed: 0.30, regFee: 0.0032, vat: 22 },
-  { name: "Spain", procRate: 0.040, procFixed: 0.30, regFee: 0.0072, vat: 21 },
-  { name: "Netherlands", procRate: 0.040, procFixed: 0.30, regFee: 0.0000, vat: 21 },
-  { name: "Ireland", procRate: 0.040, procFixed: 0.30, regFee: 0.0000, vat: 23 },
-  { name: "Australia", procRate: 0.030, procFixed: 0.25, regFee: 0.0000, vat: 10 },
-  { name: "New Zealand", procRate: 0.040, procFixed: 0.30, regFee: 0.0000, vat: 15 },
-  { name: "United Arab Emirates", procRate: 0.065, procFixed: 0.30, regFee: 0.0000, vat: 5 },
-  { name: "India", procRate: 0.040, procFixed: 0.30, regFee: 0.0029, vat: 18 },
-  { name: "Turkey", procRate: 0.040, procFixed: 0.30, regFee: 0.0227, vat: 20 },
-  { name: "Vietnam", procRate: 0.040, procFixed: 0.30, regFee: 0.0124, vat: 10 },
-  { name: "Other (non-US)", procRate: 0.065, procFixed: 0.30, regFee: 0.0000, vat: 0 },
-];
+/* Etsy Profit Calculator — main UI. Fee math lives in engine.js, rates in fees-config.js. */
 
 const CATEGORIES = [
   {
@@ -109,7 +90,19 @@ const CATEGORIES = [
   },
 ];
 
-const DEFAULT_COUNTRY = "United Arab Emirates";
+// Example inputs are written in USD and rescaled to the seller's currency.
+const CATEGORY_DEFAULTS = {
+  handmade: { materials: 6.50, packaging: 1.70, laborHours: 0.25, laborRate: 15, equipment: 0, shippingCharged: 4.75, shippingCost: 4.75 },
+  inhouse:  { materials: 4.50, packaging: 1.00, laborHours: 0.33, laborRate: 15, equipment: 1.50, shippingCharged: 5.00, shippingCost: 5.00 },
+  digital:  { materials: 0.00, packaging: 0.00, laborHours: 0,    laborRate: 0,  equipment: 0, shippingCharged: 0, shippingCost: 0 },
+  pod:      { materials: 8.00, packaging: 0.00, laborHours: 0,    laborRate: 0,  equipment: 0, shippingCharged: 4.99, shippingCost: 0 },
+  vintage:  { materials: 4.00, packaging: 2.00, laborHours: 0,    laborRate: 0,  equipment: 0, shippingCharged: 6.00, shippingCost: 6.00 },
+  supplies: { materials: 3.00, packaging: 0.80, laborHours: 0.10, laborRate: 15, equipment: 0, shippingCharged: 4.00, shippingCost: 4.00 },
+};
+
+const MONEY_INPUTS = ["salePrice", "shippingCharged", "costSimple", "materials", "packaging", "laborRate", "equipment", "shippingCost", "goalInput"];
+
+const DEFAULT_COUNTRY = document.body.dataset.country || "United Arab Emirates";
 const DEFAULT_CATEGORY = "handmade";
 
 // ---------- State ----------
@@ -117,106 +110,36 @@ let shippingCostEdited = false;
 let activeTab = "standard";
 let isPro = false;
 let priceTargets = {};
+let currentCurrency = null;
+let fmt = (n) => "$" + n.toFixed(2);
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
+const els = {};
+[
+  "category", "categoryHint", "salePrice", "shippingCharged", "costSimple", "rowCostSimple",
+  "materials", "materialsLabel", "materialsHint", "packaging", "packagingHint", "laborHours", "laborRate",
+  "laborHint", "equipment", "equipmentLabel", "equipmentHint", "costSubtotal", "shippingCost", "country",
+  "currencyName", "buyer", "buyerHint", "etsyAds", "rowEtsyAdsRate", "etsyAdsRate", "offsiteAds", "shopSize",
+  "currencyConversion", "vatRegistered", "rowVatRegistered", "vatRegisteredLabel", "vatRegisteredHint",
+  "rowShippingCharged", "rowMaterials", "rowPackaging", "rowLabor", "rowEquipment", "rowShippingCost",
+  "breakdownMaterialsLabel", "breakdownMaterialsRow", "breakdownPackagingRow", "breakdownEquipmentRow",
+  "breakdownEquipment", "netProfit", "marginBadge", "totalFees", "totalCosts", "revenue", "statVat", "statVatVal",
+  "feeLines", "feeTotal", "outputVatRow", "outputVatLabel", "outputVat", "feesVerified",
+  "barCosts", "barFees", "barProfit", "resultsStandard", "resultsAdvisor", "advisorStack", "paywall",
+  "recoTitle", "recoText", "recoBenchmark", "recoCard", "priceBreakEven", "priceTierLow", "priceTierMid",
+  "priceTierHigh", "priceLow", "priceMid", "priceHigh", "breakdownMaterials", "breakdownPackaging",
+  "breakdownLabor", "breakdownLaborRow", "breakdownFees", "breakdownShipping", "breakdownShippingRow",
+  "goalInput", "goalResult", "goalSub", "adsImpactMain", "adsImpactSub",
+].forEach((id) => { els[id] = $(id); });
+els.costBlock = document.querySelector(".cost-block");
+els.tabs = document.querySelectorAll(".tab");
 
-const els = {
-  // Inputs
-  category: $("category"),
-  categoryHint: $("categoryHint"),
-  salePrice: $("salePrice"),
-  shippingCharged: $("shippingCharged"),
-  costSimple: $("costSimple"),
-  costSimpleHint: $("costSimpleHint"),
-  rowCostSimple: $("rowCostSimple"),
-  costBlock: document.querySelector(".cost-block"),
-  materials: $("materials"),
-  materialsLabel: $("materialsLabel"),
-  materialsHint: $("materialsHint"),
-  packaging: $("packaging"),
-  packagingHint: $("packagingHint"),
-  laborHours: $("laborHours"),
-  laborRate: $("laborRate"),
-  laborHint: $("laborHint"),
-  equipment: $("equipment"),
-  equipmentLabel: $("equipmentLabel"),
-  equipmentHint: $("equipmentHint"),
-  costSubtotal: $("costSubtotal"),
-  shippingCost: $("shippingCost"),
-  country: $("country"),
-  etsyAds: $("etsyAds"),
-  offsiteAds: $("offsiteAds"),
-  // Rows (to toggle visibility by category)
-  rowShippingCharged: $("rowShippingCharged"),
-  rowMaterials: $("rowMaterials"),
-  rowPackaging: $("rowPackaging"),
-  rowLabor: $("rowLabor"),
-  rowEquipment: $("rowEquipment"),
-  rowShippingCost: $("rowShippingCost"),
-  // Breakdown
-  breakdownMaterialsLabel: $("breakdownMaterialsLabel"),
-  breakdownMaterialsRow: $("breakdownMaterialsRow"),
-  breakdownPackagingRow: $("breakdownPackagingRow"),
-  breakdownEquipmentRow: $("breakdownEquipmentRow"),
-  breakdownEquipment: $("breakdownEquipment"),
-  // Standard right
-  netProfit: $("netProfit"),
-  marginBadge: $("marginBadge"),
-  totalFees: $("totalFees"),
-  totalCosts: $("totalCosts"),
-  revenue: $("revenue"),
-  // Advisor right
-  resultsStandard: $("resultsStandard"),
-  resultsAdvisor: $("resultsAdvisor"),
-  advisorStack: $("advisorStack"),
-  paywall: $("paywall"),
-  // Standard fee breakdown + payout bar
-  feeListing: $("feeListing"),
-  feeTransaction: $("feeTransaction"),
-  feeProcessing: $("feeProcessing"),
-  feeProcessingLabel: $("feeProcessingLabel"),
-  feeRegRow: $("feeRegRow"),
-  feeRegLabel: $("feeRegLabel"),
-  feeReg: $("feeReg"),
-  feeAdsRow: $("feeAdsRow"),
-  feeAds: $("feeAds"),
-  feeVatRow: $("feeVatRow"),
-  feeVatLabel: $("feeVatLabel"),
-  feeVat: $("feeVat"),
-  barCosts: $("barCosts"),
-  barFees: $("barFees"),
-  barProfit: $("barProfit"),
-  goalSub: $("goalSub"),
-  recoTitle: $("recoTitle"),
-  recoText: $("recoText"),
-  recoBenchmark: $("recoBenchmark"),
-  recoCard: $("recoCard"),
-  priceBreakEven: $("priceBreakEven"),
-  priceTierLow: $("priceTierLow"),
-  priceTierMid: $("priceTierMid"),
-  priceTierHigh: $("priceTierHigh"),
-  priceLow: $("priceLow"),
-  priceMid: $("priceMid"),
-  priceHigh: $("priceHigh"),
-  breakdownMaterials: $("breakdownMaterials"),
-  breakdownPackaging: $("breakdownPackaging"),
-  breakdownLabor: $("breakdownLabor"),
-  breakdownLaborRow: $("breakdownLaborRow"),
-  breakdownFees: $("breakdownFees"),
-  breakdownShipping: $("breakdownShipping"),
-  breakdownShippingRow: $("breakdownShippingRow"),
-  goalInput: $("goalInput"),
-  goalResult: $("goalResult"),
-  adsImpactMain: $("adsImpactMain"),
-  adsImpactSub: $("adsImpactSub"),
-  tabs: document.querySelectorAll(".tab"),
-};
+const num = (el) => (el ? parseFloat(el.value) || 0 : 0);
 
 // ---------- Init ----------
 function init() {
-  // Populate countries
-  COUNTRIES.forEach((c) => {
+  EtsyEngine.FEES.countries.forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c.name;
     opt.textContent = c.name;
@@ -224,7 +147,6 @@ function init() {
     els.country.appendChild(opt);
   });
 
-  // Populate categories
   CATEGORIES.forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c.id;
@@ -233,16 +155,15 @@ function init() {
     els.category.appendChild(opt);
   });
 
-  // Pro flag via URL (dev/testing)
+  if (els.feesVerified) els.feesVerified.textContent = EtsyEngine.FEES.lastVerified;
+
   const params = new URLSearchParams(window.location.search);
   if (params.get("pro") === "1") isPro = true;
 
-  // Show thank-you after successful LS checkout return
   if (params.get("payment") === "success") {
     setTimeout(() => {
       alert("Payment received! Your Advisor access will activate within 30 seconds as Lemon Squeezy confirms the subscription.");
     }, 200);
-    // Clean URL
     const url = new URL(window.location.href);
     url.searchParams.delete("payment");
     window.history.replaceState({}, document.title, url.pathname + url.search);
@@ -250,14 +171,12 @@ function init() {
 
   updatePaywall();
 
-  // Paywall CTAs — behaviour depends on auth state, resolved at click time
   const paywallCta = $("paywallCta");
   if (paywallCta) paywallCta.addEventListener("click", () => {
     const authed = typeof authUser !== "undefined" && authUser !== null;
     if (!authed) {
       if (typeof openAuthModal === "function") openAuthModal("signup");
     } else {
-      // Signed in but not Pro → send them to LS checkout
       window.location.href = buildCheckoutUrl();
     }
   });
@@ -266,53 +185,35 @@ function init() {
     if (typeof openAuthModal === "function") openAuthModal("login");
   });
 
-  // Tab switching
-  els.tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const prevTab = activeTab;
-      activeTab = tab.dataset.tab;
-      syncCostFieldsOnTabSwitch(prevTab, activeTab);
-      els.tabs.forEach((t) => {
-        const isActive = t === tab;
-        t.classList.toggle("active", isActive);
-        t.setAttribute("aria-selected", isActive ? "true" : "false");
-      });
-      els.resultsStandard.hidden = activeTab !== "standard";
-      els.resultsAdvisor.hidden = activeTab !== "advisor";
-      applyTabInputMode();
-      calculate();
-      updateAuthSlotVisibility();
-    });
-  });
-  applyTabInputMode();
-  updateAuthSlotVisibility();
+  els.tabs.forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
 
-  // Accuracy hint: Advisor shortcut
-  const goAdv = document.getElementById("goAdvisor");
-  if (goAdv) goAdv.addEventListener("click", () => {
-    const advTab = document.querySelector('.tab[data-tab="advisor"]');
-    if (advTab) advTab.click();
-  });
+  const goAdv = $("goAdvisor");
+  if (goAdv) goAdv.addEventListener("click", () => switchTab("advisor"));
 
-  // Price targets: click a tier to set it as the sale price
   document.querySelectorAll(".target-row").forEach((row) => {
     row.addEventListener("click", () => {
       const p = priceTargets[row.dataset.target];
       if (!isFinite(p)) return;
-      els.salePrice.value = p.toFixed(2);
+      els.salePrice.value = roundMoney(p);
       calculate();
     });
   });
 
-  // Category change updates visibility + benchmark, reset stale values
   els.category.addEventListener("change", () => {
     resetCostDefaults();
     applyCategory();
     calculate();
   });
-  applyCategory();
 
-  // Shipping auto-sync
+  els.country.addEventListener("change", () => {
+    applyCountry(true);
+    calculate();
+  });
+
+  els.etsyAds.addEventListener("change", () => {
+    els.rowEtsyAdsRate.hidden = !els.etsyAds.checked;
+  });
+
   els.shippingCharged.addEventListener("input", () => {
     if (!shippingCostEdited) els.shippingCost.value = els.shippingCharged.value;
     calculate();
@@ -322,87 +223,147 @@ function init() {
     calculate();
   });
 
-  // All other input listeners
   [
     els.salePrice, els.costSimple, els.materials, els.packaging, els.laborHours, els.laborRate,
-    els.equipment, els.country, els.etsyAds, els.offsiteAds, els.goalInput,
+    els.equipment, els.buyer, els.etsyAds, els.etsyAdsRate, els.offsiteAds, els.shopSize,
+    els.currencyConversion, els.vatRegistered, els.goalInput,
   ].forEach((el) => {
     if (!el) return;
     el.addEventListener("input", calculate);
     el.addEventListener("change", calculate);
   });
 
+  currentCurrency = "USD"; // example values in the HTML are written in USD
+  applyCountry(true);
+  applyCategory();
+  applyTabInputMode();
+  switchTab(window.location.hash === "#advisor" ? "advisor" : "standard");
+}
+
+function switchTab(next) {
+  const prev = activeTab;
+  activeTab = next;
+  syncCostFieldsOnTabSwitch(prev, next);
+  els.tabs.forEach((t) => {
+    const on = t.dataset.tab === next;
+    t.classList.toggle("active", on);
+    t.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  els.resultsStandard.hidden = next !== "standard";
+  els.resultsAdvisor.hidden = next !== "advisor";
+  applyTabInputMode();
   calculate();
+  updateAuthSlotVisibility();
 }
 
 function currentCategory() {
   return CATEGORIES.find((c) => c.id === els.category.value) || CATEGORIES[0];
 }
 
-// Show simple single-cost field on Standard; show the detailed cost block on Advisor
-function applyTabInputMode() {
-  if (!els.rowCostSimple || !els.costBlock) return;
-  if (activeTab === "standard") {
-    els.rowCostSimple.hidden = false;
-    els.costBlock.hidden = true;
-  } else {
-    els.rowCostSimple.hidden = true;
-    els.costBlock.hidden = false;
-  }
+function currentCountry() {
+  return EtsyEngine.findCountry(els.country.value);
 }
 
-// When switching tabs, keep inputs coherent:
-// Standard → Advisor: seed Materials with Standard's single cost, zero the rest.
-// Advisor → Standard: roll up the detailed split into the single cost field.
+function roundMoney(n) {
+  // Whole units for high-denomination currencies, cents otherwise
+  const big = ["INR", "TRY", "VND"].includes(currentCurrency);
+  return big ? String(Math.round(n)) : n.toFixed(2);
+}
+
+// Country drives currency, labels, buyer/VAT options. When the currency changes,
+// example amounts are rescaled at the approximate rate so they stay realistic.
+function applyCountry(rescale) {
+  const country = currentCountry();
+  const prevCurrency = currentCurrency;
+  currentCurrency = country.currency;
+  fmt = EtsyEngine.moneyFormatter(country.currency);
+
+  if (rescale && prevCurrency && prevCurrency !== country.currency) {
+    const fxTable = EtsyEngine.FEES.fxApprox;
+    const ratio = (fxTable[country.currency] || 1) / (fxTable[prevCurrency] || 1);
+    MONEY_INPUTS.forEach((id) => {
+      const el = els[id];
+      if (el && el.value !== "") el.value = roundMoney(num(el) * ratio);
+    });
+  }
+
+  const symbol = new Intl.NumberFormat("en", { style: "currency", currency: country.currency })
+    .formatToParts(0).find((p) => p.type === "currency").value;
+  document.querySelectorAll(".cur").forEach((s) => { s.textContent = symbol; });
+  els.currencyName.textContent = country.currency;
+
+  const step = ["INR", "TRY", "VND"].includes(country.currency) ? "1" : "0.01";
+  MONEY_INPUTS.forEach((id) => { if (els[id] && id !== "goalInput") els[id].step = step; });
+
+  // Buyer location only changes the processing rate in some countries
+  if (country.procRateIntl) {
+    els.buyerHint.textContent = `Processing is ${EtsyEngine.pct(country.procRate)} on domestic orders and ${EtsyEngine.pct(country.procRateIntl)} on international ones.${country.domesticNote ? " " + country.domesticNote : ""}`;
+  } else {
+    els.buyerHint.textContent = country.vat > 0 ? "Matters if you're VAT-registered (VAT on domestic sales)." : "Same Etsy fees for domestic and international buyers in your country.";
+  }
+
+  // VAT-registered option only where Etsy charges VAT on fees
+  const vatName = country.vatLabel || "VAT";
+  els.rowVatRegistered.hidden = !(country.vat > 0);
+  if (!(country.vat > 0)) els.vatRegistered.checked = false;
+  els.vatRegisteredLabel.textContent = `I'm ${vatName}-registered (ID added on Etsy)`;
+  els.vatRegisteredHint.textContent = !(country.vat > 0) ? "" :
+    country.vatIdExempt
+      ? `Etsy adds ${country.vat}% ${vatName} to its fees unless you've added a ${vatName} ID. If registered, you also owe ${vatName} on domestic sales.`
+      : `Etsy charges ${country.vat}% ${vatName} on fees in ${country.name} even with a ${vatName} ID. If registered, you also owe ${vatName} on domestic sales.`;
+
+  // Labor hint uses the local currency
+  applyCategory();
+}
+
+function applyTabInputMode() {
+  if (!els.rowCostSimple || !els.costBlock) return;
+  els.rowCostSimple.hidden = activeTab !== "standard";
+  els.costBlock.hidden = activeTab === "standard";
+}
+
 function syncCostFieldsOnTabSwitch(prev, next) {
   if (prev === next) return;
   const cat = currentCategory();
   if (next === "advisor" && prev === "standard") {
-    const costTotal = parseFloat(els.costSimple.value) || 0;
-    if (cat.hasMaterials) els.materials.value = costTotal.toFixed(2);
+    const costTotal = num(els.costSimple);
+    if (cat.hasMaterials) els.materials.value = roundMoney(costTotal);
     if (cat.hasPackaging) els.packaging.value = 0;
-    if (cat.hasLabor) { els.laborHours.value = 0; /* keep rate */ }
+    if (cat.hasLabor) els.laborHours.value = 0;
     if (cat.hasEquipment) els.equipment.value = 0;
   } else if (next === "standard" && prev === "advisor") {
-    const materials = cat.hasMaterials ? (parseFloat(els.materials.value) || 0) : 0;
-    const packaging = cat.hasPackaging ? (parseFloat(els.packaging.value) || 0) : 0;
-    const laborCost = cat.hasLabor ? (parseFloat(els.laborHours.value) || 0) * (parseFloat(els.laborRate.value) || 0) : 0;
-    const equipment = cat.hasEquipment ? (parseFloat(els.equipment.value) || 0) : 0;
-    const total = materials + packaging + laborCost + equipment;
-    els.costSimple.value = total.toFixed(2);
+    els.costSimple.value = roundMoney(detailedItemCost(cat));
   }
 }
 
-// Reset cost defaults sensibly when switching categories
+function detailedItemCost(cat) {
+  const materials = cat.hasMaterials ? num(els.materials) : 0;
+  const packaging = cat.hasPackaging ? num(els.packaging) : 0;
+  const labor = cat.hasLabor ? num(els.laborHours) * num(els.laborRate) : 0;
+  const equipment = cat.hasEquipment ? num(els.equipment) : 0;
+  return materials + packaging + labor + equipment;
+}
+
 function resetCostDefaults() {
   const cat = currentCategory();
-  const defaults = {
-    handmade: { materials: 6.50, packaging: 1.70, laborHours: 0.25, laborRate: 15, equipment: 0, shippingCharged: 4.75, shippingCost: 4.75 },
-    inhouse:  { materials: 4.50, packaging: 1.00, laborHours: 0.33, laborRate: 15, equipment: 1.50, shippingCharged: 5.00, shippingCost: 5.00 },
-    digital:  { materials: 0.00, packaging: 0.00, laborHours: 0,    laborRate: 0,  equipment: 0, shippingCharged: 0, shippingCost: 0 },
-    pod:      { materials: 8.00, packaging: 0.00, laborHours: 0,    laborRate: 0,  equipment: 0, shippingCharged: 4.99, shippingCost: 0 },
-    vintage:  { materials: 4.00, packaging: 2.00, laborHours: 0,    laborRate: 0,  equipment: 0, shippingCharged: 6.00, shippingCost: 6.00 },
-    supplies: { materials: 3.00, packaging: 0.80, laborHours: 0.10, laborRate: 15, equipment: 0, shippingCharged: 4.00, shippingCost: 4.00 },
-  };
-  const d = defaults[cat.id] || defaults.handmade;
-  els.materials.value = d.materials;
-  els.packaging.value = d.packaging;
+  const d = CATEGORY_DEFAULTS[cat.id] || CATEGORY_DEFAULTS.handmade;
+  const r = EtsyEngine.fx(currentCountry());
+  els.materials.value = roundMoney(d.materials * r);
+  els.packaging.value = roundMoney(d.packaging * r);
   els.laborHours.value = d.laborHours;
-  els.laborRate.value = d.laborRate;
-  els.equipment.value = d.equipment;
-  els.shippingCharged.value = d.shippingCharged;
-  els.shippingCost.value = d.shippingCost;
-  // Simple cost = sum of Advisor defaults (so Standard shows consistent totals)
-  const simpleDefault = (d.materials || 0) + (d.packaging || 0) + ((d.laborHours || 0) * (d.laborRate || 0)) + (d.equipment || 0);
-  els.costSimple.value = simpleDefault.toFixed(2);
-  shippingCostEdited = false; // re-enable auto-sync after category switch
+  els.laborRate.value = roundMoney(d.laborRate * r);
+  els.equipment.value = roundMoney(d.equipment * r);
+  els.shippingCharged.value = roundMoney(d.shippingCharged * r);
+  els.shippingCost.value = roundMoney(d.shippingCost * r);
+  const simple = d.materials + d.packaging + d.laborHours * d.laborRate + d.equipment;
+  els.costSimple.value = roundMoney(simple * r);
+  shippingCostEdited = false;
 }
 
 function applyCategory() {
   const cat = currentCategory();
   els.categoryHint.textContent = cat.hint;
 
-  // Field visibility
   els.rowMaterials.hidden = !cat.hasMaterials;
   els.rowPackaging.hidden = !cat.hasPackaging;
   els.rowLabor.hidden = !cat.hasLabor;
@@ -410,26 +371,19 @@ function applyCategory() {
   els.rowShippingCharged.hidden = !cat.hasShippingCharged;
   els.rowShippingCost.hidden = !cat.hasShippingCost;
 
-  // Dynamic labels + hints
+  const withCur = (label) => label.replace(/\(\$\)/, `(${curSymbol()})`);
   if (cat.hasMaterials) {
-    els.materialsLabel.textContent = cat.materialsLabel || "Materials ($)";
+    els.materialsLabel.textContent = withCur(cat.materialsLabel || "Materials ($)");
     els.materialsHint.textContent = cat.materialsHint || "";
-    // Update breakdown row label to match input label (strip $ part)
-    const shortLabel = (cat.materialsLabel || "Materials").replace(/\s*\(\$\)\s*/, "");
-    if (els.breakdownMaterialsLabel) els.breakdownMaterialsLabel.textContent = shortLabel;
+    els.breakdownMaterialsLabel.textContent = (cat.materialsLabel || "Materials").replace(/\s*\(\$\)\s*/, "");
   }
-  if (cat.hasPackaging && els.packagingHint) {
-    els.packagingHint.textContent = cat.packagingHint || "";
-  }
-  if (cat.hasLabor && els.laborHint) {
-    els.laborHint.textContent = cat.laborHint || "";
-  }
+  if (cat.hasPackaging) els.packagingHint.textContent = cat.packagingHint || "";
+  if (cat.hasLabor) els.laborHint.textContent = (cat.laborHint || "").replace(/\$/g, curSymbol());
   if (cat.hasEquipment) {
-    if (els.equipmentLabel) els.equipmentLabel.textContent = cat.equipmentLabel || "Equipment recovery ($)";
-    if (els.equipmentHint) els.equipmentHint.textContent = cat.equipmentHint || "";
+    els.equipmentLabel.textContent = withCur(cat.equipmentLabel || "Equipment recovery ($)");
+    els.equipmentHint.textContent = (cat.equipmentHint || "").replace(/\$/g, curSymbol());
   }
 
-  // Breakdown row visibility
   els.breakdownMaterialsRow.hidden = !cat.hasMaterials;
   els.breakdownPackagingRow.hidden = !cat.hasPackaging;
   els.breakdownLaborRow.hidden = !cat.hasLabor;
@@ -437,139 +391,65 @@ function applyCategory() {
   els.breakdownShippingRow.hidden = !cat.hasShippingCost;
 }
 
+function curSymbol() {
+  return new Intl.NumberFormat("en", { style: "currency", currency: currentCurrency || "USD" })
+    .formatToParts(0).find((p) => p.type === "currency").value;
+}
+
 // ---------- Core calc ----------
 function readInputs() {
   const cat = currentCategory();
-  const salePrice = parseFloat(els.salePrice.value) || 0;
-  const shippingCharged = cat.hasShippingCharged ? (parseFloat(els.shippingCharged.value) || 0) : 0;
-  const shippingCost = cat.hasShippingCost ? (parseFloat(els.shippingCost.value) || 0) : 0;
+  const salePrice = num(els.salePrice);
+  const shippingCharged = cat.hasShippingCharged ? num(els.shippingCharged) : 0;
+  const shippingCost = cat.hasShippingCost ? num(els.shippingCost) : 0;
 
-  // Cost inputs depend on active tab
-  let materials, packaging, laborHours, laborRate, laborCost, equipment, itemCost;
+  let materials, packaging, laborCost, equipment, itemCost;
   if (activeTab === "standard") {
-    // Single cost field — user provides total
-    const costSimple = parseFloat(els.costSimple.value) || 0;
-    itemCost = costSimple;
-    materials = costSimple;   // for breakdown purposes if user switches tabs
-    packaging = 0;
-    laborHours = 0;
-    laborRate = 0;
-    laborCost = 0;
-    equipment = 0;
+    itemCost = num(els.costSimple);
+    materials = itemCost; packaging = 0; laborCost = 0; equipment = 0;
   } else {
-    materials = cat.hasMaterials ? (parseFloat(els.materials.value) || 0) : 0;
-    packaging = cat.hasPackaging ? (parseFloat(els.packaging.value) || 0) : 0;
-    laborHours = cat.hasLabor ? (parseFloat(els.laborHours.value) || 0) : 0;
-    laborRate = cat.hasLabor ? (parseFloat(els.laborRate.value) || 0) : 0;
-    equipment = cat.hasEquipment ? (parseFloat(els.equipment.value) || 0) : 0;
-    laborCost = laborHours * laborRate;
+    materials = cat.hasMaterials ? num(els.materials) : 0;
+    packaging = cat.hasPackaging ? num(els.packaging) : 0;
+    laborCost = cat.hasLabor ? num(els.laborHours) * num(els.laborRate) : 0;
+    equipment = cat.hasEquipment ? num(els.equipment) : 0;
     itemCost = materials + packaging + laborCost + equipment;
   }
-  const totalCosts = itemCost + shippingCost;
+  return { cat, salePrice, shippingCharged, materials, packaging, laborCost, equipment, itemCost, shippingCost, totalCosts: itemCost + shippingCost };
+}
+
+function engineInput(inp, overrides = {}) {
   return {
-    cat, salePrice, shippingCharged,
-    materials, packaging, laborHours, laborRate, laborCost, equipment,
-    itemCost, shippingCost, totalCosts,
+    country: currentCountry(),
+    itemPrice: inp.salePrice,
+    shippingCharged: inp.shippingCharged,
+    itemCost: inp.itemCost,
+    shippingCost: inp.shippingCost,
+    buyer: els.buyer.value,
+    offsiteAd: els.offsiteAds.checked,
+    shopOver10k: els.shopSize.value === "over",
+    etsyAdsRate: els.etsyAds.checked ? num(els.etsyAdsRate) / 100 : 0,
+    currencyConversion: els.currencyConversion.checked,
+    vatRegistered: els.vatRegistered.checked,
+    ...overrides,
   };
-}
-
-function feeBreakdown({ revenue, country, etsyAdsRate, offsiteRate }) {
-  // Etsy charges $0.20 per sale (the auto-renewal fee). The original $0.20 listing
-  // fee is paid once when creating the listing, not per sale — don't double-count.
-  const listingPlusRenew = 0.20;
-  const transaction = 0.065 * revenue;
-  const processing = revenue * country.procRate + country.procFixed;
-  const regFee = revenue * country.regFee;
-  const ads = revenue * (etsyAdsRate + offsiteRate);
-  const feesSubtotal = listingPlusRenew + transaction + processing + regFee + ads;
-  const vat = feesSubtotal * (country.vat / 100);
-  return { listingPlusRenew, transaction, processing, regFee, ads, vat, total: feesSubtotal + vat };
-}
-
-function feesFor(args) {
-  return feeBreakdown(args).total;
 }
 
 function calculate() {
   const inp = readInputs();
-  const country = COUNTRIES.find((c) => c.name === els.country.value) || COUNTRIES[0];
-  const etsyAdsRate = els.etsyAds.checked ? 0.08 : 0;   // typical Etsy Ads ~8% of revenue
-  const offsiteRate = els.offsiteAds.checked ? 0.15 : 0;
-  const revenue = inp.salePrice + inp.shippingCharged;
-  const fees = feeBreakdown({ revenue, country, etsyAdsRate, offsiteRate });
-  const totalEtsyFees = fees.total;
-  const netProfit = revenue - totalEtsyFees - inp.totalCosts;
-  const margin = revenue > 0 ? netProfit / revenue : 0;
+  const base = engineInput(inp);
+  const r = EtsyEngine.computeOrder(base);
 
-  // Update cost subtotal in input panel
   els.costSubtotal.textContent = fmt(inp.itemCost);
-
-  renderStandard({ revenue, totalEtsyFees, totalCosts: inp.totalCosts, netProfit, margin });
-  renderFeeBreakdown(fees, country, etsyAdsRate, offsiteRate);
-  renderPayoutBar({ revenue, totalEtsyFees, totalCosts: inp.totalCosts, netProfit });
-  renderAdvisor({ inp, country, etsyAdsRate, offsiteRate, revenue, totalEtsyFees, netProfit, margin });
+  renderHero(r, inp.cat);
+  renderFeeLines(r);
+  renderPayoutBar(r);
+  renderAdvisor(inp, base, r);
 }
 
 // ---------- Render ----------
-function fmt(n) {
-  if (!isFinite(n)) return "—";
-  const sign = n < 0 ? "-" : "";
-  return sign + "$" + Math.abs(n).toFixed(2);
-}
-
 function capitalize(s) {
   if (!s) return "";
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-}
-
-function renderStandard({ revenue, totalEtsyFees, totalCosts, netProfit, margin }) {
-  const cat = currentCategory();
-  els.netProfit.textContent = fmt(netProfit);
-  els.netProfit.classList.toggle("negative", netProfit < 0);
-
-  // Margin pill — turns "$5.36, 21.9%" into plain English with category context
-  const marginPct = (margin * 100).toFixed(1) + "%";
-  const lo = Math.round(cat.benchLo * 100);
-  const hi = Math.round(cat.benchHi * 100);
-  els.marginBadge.textContent = `${marginPct} · ${cat.name} typically runs ${lo}–${hi}%`;
-  els.marginBadge.classList.remove("amber", "red", "green");
-  applyMarginClass(els.marginBadge, margin, cat);
-
-  els.totalFees.textContent = fmt(totalEtsyFees);
-  els.totalCosts.textContent = fmt(totalCosts);
-  els.revenue.textContent = fmt(revenue);
-}
-
-function pctText(rate) {
-  // 0.065 → "6.5%", 0.0032 → "0.32%"
-  return parseFloat((rate * 100).toFixed(2)) + "%";
-}
-
-function renderFeeBreakdown(fees, country, etsyAdsRate, offsiteRate) {
-  els.feeListing.textContent = fmt(fees.listingPlusRenew);
-  els.feeTransaction.textContent = fmt(fees.transaction);
-  els.feeProcessingLabel.textContent = `Payment processing (${pctText(country.procRate)} + $${country.procFixed.toFixed(2)})`;
-  els.feeProcessing.textContent = fmt(fees.processing);
-
-  els.feeRegRow.hidden = !(country.regFee > 0);
-  els.feeRegLabel.textContent = `Regulatory operating fee (${pctText(country.regFee)})`;
-  els.feeReg.textContent = fmt(fees.regFee);
-
-  els.feeAdsRow.hidden = !(etsyAdsRate + offsiteRate > 0);
-  els.feeAds.textContent = fmt(fees.ads);
-
-  els.feeVatRow.hidden = !(country.vat > 0);
-  els.feeVatLabel.textContent = `VAT on fees (${country.vat}%)`;
-  els.feeVat.textContent = fmt(fees.vat);
-}
-
-function renderPayoutBar({ revenue, totalEtsyFees, totalCosts, netProfit }) {
-  const profit = Math.max(0, netProfit);
-  const denom = totalCosts + totalEtsyFees + profit;
-  const w = (v) => (revenue > 0 && denom > 0 ? (v / denom) * 100 : 0).toFixed(1) + "%";
-  els.barCosts.style.width = w(totalCosts);
-  els.barFees.style.width = w(totalEtsyFees);
-  els.barProfit.style.width = w(profit);
 }
 
 function applyMarginClass(el, margin, cat) {
@@ -578,20 +458,61 @@ function applyMarginClass(el, margin, cat) {
   else el.classList.add("green");
 }
 
-// ---------- Advisor ----------
-function renderAdvisor({ inp, country, etsyAdsRate, offsiteRate, revenue, totalEtsyFees, netProfit, margin }) {
-  const cat = inp.cat;
-  // Benchmark text
-  const benchLabel = `${(cat.benchLo * 100).toFixed(0)}–${(cat.benchHi * 100).toFixed(0)}%`;
-  els.recoBenchmark.textContent = `${cat.name} benchmark: ${benchLabel}`;
+function renderHero(r, cat) {
+  els.netProfit.textContent = fmt(r.netProfit);
+  els.netProfit.classList.toggle("negative", r.netProfit < 0);
 
-  // Target prices — category benchmark-aware
-  const targets = { shippingCharged: inp.shippingCharged, shippingCost: inp.shippingCost, itemCost: inp.itemCost, country, etsyAdsRate, offsiteRate };
+  const lo = Math.round(cat.benchLo * 100);
+  const hi = Math.round(cat.benchHi * 100);
+  els.marginBadge.textContent = `${(r.margin * 100).toFixed(1)}% · ${cat.name} typically runs ${lo}–${hi}%`;
+  els.marginBadge.classList.remove("amber", "red", "green");
+  applyMarginClass(els.marginBadge, r.margin, cat);
+
+  els.revenue.textContent = fmt(r.orderTotal);
+  els.totalFees.textContent = fmt(r.totalFees);
+  els.totalCosts.textContent = fmt(r.totalCosts);
+  els.statVat.hidden = !(r.outputVat > 0);
+  els.statVatVal.textContent = fmt(r.outputVat);
+}
+
+function renderFeeLines(r) {
+  els.feeLines.innerHTML = "";
+  r.lines.forEach((line) => {
+    const row = document.createElement("div");
+    row.className = "fee-row";
+    const a = document.createElement("span");
+    a.textContent = line.label;
+    const b = document.createElement("span");
+    b.textContent = fmt(line.amount);
+    row.append(a, b);
+    els.feeLines.appendChild(row);
+  });
+  els.feeTotal.textContent = fmt(r.totalFees);
+
+  els.outputVatRow.hidden = !(r.outputVat > 0);
+  const vatName = r.country.vatLabel || "VAT";
+  els.outputVatLabel.textContent = `${vatName} you owe on this sale (${r.country.vat}%, not an Etsy fee)`;
+  els.outputVat.textContent = fmt(r.outputVat);
+}
+
+function renderPayoutBar(r) {
+  const costs = r.totalCosts + r.outputVat;
+  const profit = Math.max(0, r.netProfit);
+  const denom = costs + r.totalFees + profit;
+  const w = (v) => (r.orderTotal > 0 && denom > 0 ? (v / denom) * 100 : 0).toFixed(1) + "%";
+  els.barCosts.style.width = w(costs);
+  els.barFees.style.width = w(r.totalFees);
+  els.barProfit.style.width = w(profit);
+}
+
+// ---------- Advisor ----------
+function renderAdvisor(inp, base, r) {
+  const cat = inp.cat;
+  els.recoBenchmark.textContent = `${cat.name} benchmark: ${Math.round(cat.benchLo * 100)}–${Math.round(cat.benchHi * 100)}%`;
+
   const benchMid = (cat.benchLo + cat.benchHi) / 2;
-  const pLow = solveForMargin(cat.benchLo, targets);
-  const pMid = solveForMargin(benchMid, targets);
-  const pHigh = solveForMargin(cat.benchHi, targets);
-  const breakEven = solveForMargin(0, targets);
+  const solve = (m) => EtsyEngine.solveItemPrice(m, base);
+  const breakEven = solve(0), pLow = solve(cat.benchLo), pMid = solve(benchMid), pHigh = solve(cat.benchHi);
   const pctLabel = (m) => `${Math.round(m * 100)}% margin`;
   els.priceTierLow.textContent = pctLabel(cat.benchLo);
   els.priceTierMid.textContent = pctLabel(benchMid);
@@ -602,17 +523,10 @@ function renderAdvisor({ inp, country, etsyAdsRate, offsiteRate, revenue, totalE
   els.priceHigh.textContent = fmt(pHigh);
   priceTargets = { breakeven: breakEven, low: pLow, mid: pMid, high: pHigh };
 
-  // Render recommendation using benchmark-aware target
-  renderRecommendation({ inp, netProfit, margin, cat, pBenchLo: pLow });
-
-  // Where your margin goes
-  renderBreakdown({ inp, totalEtsyFees });
-
-  // Monthly goal
-  renderGoal({ netProfit });
-
-  // Offsite ads impact
-  renderAdsImpact({ inp, country, revenue, netProfit });
+  renderRecommendation({ inp, netProfit: r.netProfit, margin: r.margin, cat, pBenchLo: pLow });
+  renderBreakdown(inp, r.totalFees);
+  renderGoal(r.netProfit);
+  renderAdsImpact(base, r);
 }
 
 function renderRecommendation({ inp, netProfit, margin, cat, pBenchLo }) {
@@ -621,8 +535,7 @@ function renderRecommendation({ inp, netProfit, margin, cat, pBenchLo }) {
   const benchLoPct = Math.round(cat.benchLo * 100);
   const benchHiPct = Math.round(cat.benchHi * 100);
   const marginPct = (margin * 100).toFixed(1);
-  const currentPrice = inp.salePrice;
-  const targetIsAbove = pBenchLo > currentPrice;
+  const targetIsAbove = pBenchLo > inp.salePrice;
   const driver = biggestCostDriver(inp, cat);
   const catLower = cat.name.toLowerCase();
 
@@ -642,7 +555,6 @@ function renderRecommendation({ inp, netProfit, margin, cat, pBenchLo }) {
         text = `Three ways out: raise to ${targetText} for a ${benchLoPct}% margin, ${driver.trim}, or batch to cut cost per unit. ${cat.watchOut} Check competitor prices before raising — you know your market better than we do.`;
       }
     } else {
-      // Edge case — shouldn't normally happen but guard against nonsense
       text = `Your ${marginPct}% margin is below the ${benchLoPct}% benchmark. ${capitalize(driver.trim)}. ${cat.watchOut}`;
     }
   } else if (margin < cat.benchHi) {
@@ -652,7 +564,7 @@ function renderRecommendation({ inp, netProfit, margin, cat, pBenchLo }) {
   } else {
     toneClass = "green";
     title = `Strong margin for ${catLower} — room to scale.`;
-    text = `At ${marginPct}% you can afford Etsy Ads, discounts, or offsite ads if you cross $10k. ${cat.scaleNote || ""}`.trim();
+    text = `At ${marginPct}% you can afford Etsy Ads, discounts, or Offsite Ads orders. ${cat.scaleNote || ""}`.trim();
   }
 
   els.recoCard.classList.remove("red", "amber", "green");
@@ -677,97 +589,68 @@ function biggestCostDriver(inp, cat) {
   if (cat.hasLabor) items.push({ label: "Labor", value: inp.laborCost, trim: "batch production to cut time per unit" });
   if (cat.hasEquipment) items.push({ label: "Equipment", value: inp.equipment, trim: "spread equipment cost over more sales" });
   if (cat.hasShippingCost) {
-    const gap = Math.max(0, inp.shippingCost - inp.shippingCharged);
-    items.push({ label: "Shipping gap", value: gap, trim: "charge higher shipping to close the gap" });
+    items.push({ label: "Shipping gap", value: Math.max(0, inp.shippingCost - inp.shippingCharged), trim: "charge higher shipping to close the gap" });
   }
   items.sort((a, b) => b.value - a.value);
   return items[0] || { label: "Etsy fees", value: 0, trim: "raise price to cover fees" };
 }
 
-function renderBreakdown({ inp, totalEtsyFees }) {
+function renderBreakdown(inp, totalFees) {
   const cat = inp.cat;
   if (cat.hasMaterials) els.breakdownMaterials.textContent = fmt(inp.materials);
   if (cat.hasPackaging) els.breakdownPackaging.textContent = fmt(inp.packaging);
   if (cat.hasLabor) els.breakdownLabor.textContent = fmt(inp.laborCost);
   if (cat.hasEquipment) els.breakdownEquipment.textContent = fmt(inp.equipment);
-  els.breakdownFees.textContent = fmt(totalEtsyFees);
+  els.breakdownFees.textContent = fmt(totalFees);
   if (cat.hasShippingCost) {
     const gap = inp.shippingCost - inp.shippingCharged;
-    if (gap > 0) {
-      els.breakdownShipping.textContent = `-${fmt(gap)}`;
-      els.breakdownShipping.classList.add("red");
-    } else {
-      els.breakdownShipping.textContent = fmt(0);
-      els.breakdownShipping.classList.remove("red");
-    }
+    els.breakdownShipping.textContent = gap > 0 ? `-${fmt(gap)}` : fmt(0);
+    els.breakdownShipping.classList.toggle("red", gap > 0);
   }
 
-  // Highlight biggest driver with amber
-  document.querySelectorAll(".breakdown-value").forEach(el => el.classList.remove("amber"));
+  document.querySelectorAll(".breakdown-value").forEach((el) => el.classList.remove("amber"));
   const biggest = biggestCostDriver(inp, cat);
-  const matKey = capitalize((cat.biggestDriverLabel || "materials"));
   const map = {
-    [matKey]: els.breakdownMaterials,
-    "Packaging": els.breakdownPackaging,
-    "Labor": els.breakdownLabor,
-    "Equipment": els.breakdownEquipment,
+    [capitalize(cat.biggestDriverLabel || "materials")]: els.breakdownMaterials,
+    Packaging: els.breakdownPackaging,
+    Labor: els.breakdownLabor,
+    Equipment: els.breakdownEquipment,
     "Shipping gap": els.breakdownShipping,
   };
   if (map[biggest.label] && biggest.value > 0) map[biggest.label].classList.add("amber");
 }
 
-function renderGoal({ netProfit }) {
-  const goal = parseFloat(els.goalInput.value) || 500;
+function renderGoal(netProfit) {
+  const goal = num(els.goalInput) || 500;
   if (!isFinite(netProfit) || netProfit <= 0) {
     els.goalResult.textContent = "Not reachable yet";
     els.goalSub.textContent = "You need a positive net profit per order first.";
     return;
   }
-  const sales = Math.ceil(goal / netProfit);
-  els.goalResult.textContent = `${sales} sales/month`;
+  els.goalResult.textContent = `${Math.ceil(goal / netProfit)} sales/month`;
   els.goalSub.textContent = `At ${fmt(netProfit)} profit per order.`;
 }
 
-function renderAdsImpact({ inp, country, revenue, netProfit }) {
-  // What happens if 15% offsite applies to this order?
-  const withOffsite = feesFor({
-    revenue,
-    country,
-    etsyAdsRate: els.etsyAds.checked ? 0.08 : 0,
-    offsiteRate: 0.15,
-  });
-  const profitWithOffsite = revenue - withOffsite - inp.totalCosts;
-  const delta = profitWithOffsite - netProfit;
-
-  if (els.offsiteAds.checked) {
-    els.adsImpactMain.textContent = "Offsite ads already applied above.";
-    els.adsImpactSub.textContent = "15% fee is mandatory once your shop crosses $10k/year.";
-  } else if (profitWithOffsite < 0) {
-    els.adsImpactMain.textContent = `You'd lose ${fmt(Math.abs(profitWithOffsite))}/order.`;
-    els.adsImpactSub.textContent = "Raise price before you cross $10k — 15% offsite is mandatory after that.";
+function renderAdsImpact(base, r) {
+  const over = base.shopOver10k;
+  const rateText = over ? "12%" : "15%";
+  if (base.offsiteAd) {
+    els.adsImpactMain.textContent = `${fmt(r.offsite.amount)} Offsite Ads fee included above.`;
+    els.adsImpactSub.textContent = over
+      ? "12% is mandatory for $10k+ shops, capped at US$100 per order."
+      : "15% applies while your shop is under $10k — you can opt out in Shop Manager.";
+    return;
+  }
+  const withAd = EtsyEngine.computeOrder({ ...base, offsiteAd: true });
+  const delta = r.netProfit - withAd.netProfit;
+  if (withAd.netProfit < 0) {
+    els.adsImpactMain.textContent = `You'd lose ${fmt(Math.abs(withAd.netProfit))} on an Offsite Ads order.`;
   } else {
-    els.adsImpactMain.textContent = `${fmt(Math.abs(delta))} less per order at 15% offsite.`;
-    els.adsImpactSub.textContent = "Mandatory once shop crosses $10k/year. Price for it now.";
+    els.adsImpactMain.textContent = `${fmt(delta)} less per order at ${rateText} Offsite Ads.`;
   }
-}
-
-// Binary search: find salePrice such that margin >= target
-function solveForMargin(targetMargin, { shippingCharged, shippingCost, itemCost, country, etsyAdsRate, offsiteRate }) {
-  const profitAt = (salePrice) => {
-    const revenue = salePrice + shippingCharged;
-    const totalFees = feesFor({ revenue, country, etsyAdsRate, offsiteRate });
-    const net = revenue - totalFees - (itemCost + shippingCost);
-    return { net, revenue };
-  };
-  let lo = 0.01, hi = 10000;
-  for (let i = 0; i < 60; i++) {
-    const mid = (lo + hi) / 2;
-    const { net, revenue } = profitAt(mid);
-    const m = revenue > 0 ? net / revenue : -1;
-    if (m < targetMargin) lo = mid;
-    else hi = mid;
-  }
-  return Math.ceil(hi * 100) / 100;
+  els.adsImpactSub.textContent = over
+    ? "Mandatory for your shop size (12%, max US$100 per order, plus VAT where charged)."
+    : "Optional under $10k (15%). Once you hit $10k in 365 days it becomes mandatory at 12%.";
 }
 
 // ---------- Paywall ----------
@@ -778,36 +661,25 @@ function buildCheckoutUrl() {
   const params = new URLSearchParams();
   params.set("checkout[email]", authUser.email || "");
   params.set("checkout[custom][user_id]", authUser.id || "");
-  params.set("checkout[success_url]", `${window.location.origin}/?payment=success`);
+  params.set("checkout[success_url]", `${window.location.origin}${window.location.pathname}?payment=success`);
   return `${LS_CHECKOUT_URL}?${params.toString()}`;
 }
 
 function updatePaywall() {
   const authed = typeof authUser !== "undefined" && authUser !== null;
   const unlocked = isPro || (authed && typeof userHasPro === "function" && userHasPro(authUser));
-  if (unlocked) {
-    els.paywall.classList.add("hidden");
-    els.advisorStack.classList.remove("locked");
-  } else {
-    els.paywall.classList.remove("hidden");
-    els.advisorStack.classList.add("locked");
-  }
-
-  // Swap CTA label based on auth state (signed-in non-pro users see "Unlock")
-  const paywallCta = document.getElementById("paywallCta");
-  if (paywallCta) {
-    paywallCta.textContent = authed ? "Unlock Advisor — $3.99/mo" : "Create account";
-  }
-
+  els.paywall.classList.toggle("hidden", unlocked);
+  els.advisorStack.classList.toggle("locked", !unlocked);
+  const paywallCta = $("paywallCta");
+  if (paywallCta) paywallCta.textContent = authed ? "Unlock Advisor — $3.99/mo" : "Create account";
   updateAuthSlotVisibility();
 }
 
 function updateAuthSlotVisibility() {
-  const slot = document.getElementById("authSlot");
+  const slot = $("authSlot");
   if (!slot) return;
   const authed = typeof authUser !== "undefined" && authUser !== null;
-  slot.hidden = (activeTab === "standard" && !authed);
+  slot.hidden = activeTab === "standard" && !authed;
 }
 
-// ---------- Go ----------
 document.addEventListener("DOMContentLoaded", init);
