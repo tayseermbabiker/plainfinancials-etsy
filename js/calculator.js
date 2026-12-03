@@ -116,6 +116,7 @@ const DEFAULT_CATEGORY = "handmade";
 let shippingCostEdited = false;
 let activeTab = "standard";
 let isPro = false;
+let priceTargets = {};
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -170,11 +171,23 @@ const els = {
   resultsAdvisor: $("resultsAdvisor"),
   advisorStack: $("advisorStack"),
   paywall: $("paywall"),
-  advNetProfit: $("advNetProfit"),
-  advRevenue: $("advRevenue"),
-  advFees: $("advFees"),
-  advCosts: $("advCosts"),
-  advMarginStat: $("advMarginStat"),
+  // Standard fee breakdown + payout bar
+  feeListing: $("feeListing"),
+  feeTransaction: $("feeTransaction"),
+  feeProcessing: $("feeProcessing"),
+  feeProcessingLabel: $("feeProcessingLabel"),
+  feeRegRow: $("feeRegRow"),
+  feeRegLabel: $("feeRegLabel"),
+  feeReg: $("feeReg"),
+  feeAdsRow: $("feeAdsRow"),
+  feeAds: $("feeAds"),
+  feeVatRow: $("feeVatRow"),
+  feeVatLabel: $("feeVatLabel"),
+  feeVat: $("feeVat"),
+  barCosts: $("barCosts"),
+  barFees: $("barFees"),
+  barProfit: $("barProfit"),
+  goalSub: $("goalSub"),
   recoTitle: $("recoTitle"),
   recoText: $("recoText"),
   recoBenchmark: $("recoBenchmark"),
@@ -279,6 +292,16 @@ function init() {
   if (goAdv) goAdv.addEventListener("click", () => {
     const advTab = document.querySelector('.tab[data-tab="advisor"]');
     if (advTab) advTab.click();
+  });
+
+  // Price targets: click a tier to set it as the sale price
+  document.querySelectorAll(".target-row").forEach((row) => {
+    row.addEventListener("click", () => {
+      const p = priceTargets[row.dataset.target];
+      if (!isFinite(p)) return;
+      els.salePrice.value = p.toFixed(2);
+      calculate();
+    });
   });
 
   // Category change updates visibility + benchmark, reset stale values
@@ -450,7 +473,7 @@ function readInputs() {
   };
 }
 
-function feesFor({ revenue, country, etsyAdsRate, offsiteRate }) {
+function feeBreakdown({ revenue, country, etsyAdsRate, offsiteRate }) {
   // Etsy charges $0.20 per sale (the auto-renewal fee). The original $0.20 listing
   // fee is paid once when creating the listing, not per sale — don't double-count.
   const listingPlusRenew = 0.20;
@@ -460,7 +483,11 @@ function feesFor({ revenue, country, etsyAdsRate, offsiteRate }) {
   const ads = revenue * (etsyAdsRate + offsiteRate);
   const feesSubtotal = listingPlusRenew + transaction + processing + regFee + ads;
   const vat = feesSubtotal * (country.vat / 100);
-  return feesSubtotal + vat;
+  return { listingPlusRenew, transaction, processing, regFee, ads, vat, total: feesSubtotal + vat };
+}
+
+function feesFor(args) {
+  return feeBreakdown(args).total;
 }
 
 function calculate() {
@@ -469,7 +496,8 @@ function calculate() {
   const etsyAdsRate = els.etsyAds.checked ? 0.08 : 0;   // typical Etsy Ads ~8% of revenue
   const offsiteRate = els.offsiteAds.checked ? 0.15 : 0;
   const revenue = inp.salePrice + inp.shippingCharged;
-  const totalEtsyFees = feesFor({ revenue, country, etsyAdsRate, offsiteRate });
+  const fees = feeBreakdown({ revenue, country, etsyAdsRate, offsiteRate });
+  const totalEtsyFees = fees.total;
   const netProfit = revenue - totalEtsyFees - inp.totalCosts;
   const margin = revenue > 0 ? netProfit / revenue : 0;
 
@@ -477,6 +505,8 @@ function calculate() {
   els.costSubtotal.textContent = fmt(inp.itemCost);
 
   renderStandard({ revenue, totalEtsyFees, totalCosts: inp.totalCosts, netProfit, margin });
+  renderFeeBreakdown(fees, country, etsyAdsRate, offsiteRate);
+  renderPayoutBar({ revenue, totalEtsyFees, totalCosts: inp.totalCosts, netProfit });
   renderAdvisor({ inp, country, etsyAdsRate, offsiteRate, revenue, totalEtsyFees, netProfit, margin });
 }
 
@@ -497,22 +527,49 @@ function renderStandard({ revenue, totalEtsyFees, totalCosts, netProfit, margin 
   els.netProfit.textContent = fmt(netProfit);
   els.netProfit.classList.toggle("negative", netProfit < 0);
 
+  // Margin pill — turns "$5.36, 21.9%" into plain English with category context
   const marginPct = (margin * 100).toFixed(1) + "%";
-  els.marginBadge.textContent = marginPct;
+  const lo = Math.round(cat.benchLo * 100);
+  const hi = Math.round(cat.benchHi * 100);
+  els.marginBadge.textContent = `${marginPct} · ${cat.name} typically runs ${lo}–${hi}%`;
   els.marginBadge.classList.remove("amber", "red", "green");
   applyMarginClass(els.marginBadge, margin, cat);
 
   els.totalFees.textContent = fmt(totalEtsyFees);
   els.totalCosts.textContent = fmt(totalCosts);
   els.revenue.textContent = fmt(revenue);
+}
 
-  // Benchmark line — turns "$5.36, 21.9%" into plain English with category context
-  const benchEl = document.getElementById("standardBenchmark");
-  if (benchEl) {
-    const lo = Math.round(cat.benchLo * 100);
-    const hi = Math.round(cat.benchHi * 100);
-    benchEl.textContent = `${cat.name} typically runs ${lo}–${hi}%`;
-  }
+function pctText(rate) {
+  // 0.065 → "6.5%", 0.0032 → "0.32%"
+  return parseFloat((rate * 100).toFixed(2)) + "%";
+}
+
+function renderFeeBreakdown(fees, country, etsyAdsRate, offsiteRate) {
+  els.feeListing.textContent = fmt(fees.listingPlusRenew);
+  els.feeTransaction.textContent = fmt(fees.transaction);
+  els.feeProcessingLabel.textContent = `Payment processing (${pctText(country.procRate)} + $${country.procFixed.toFixed(2)})`;
+  els.feeProcessing.textContent = fmt(fees.processing);
+
+  els.feeRegRow.hidden = !(country.regFee > 0);
+  els.feeRegLabel.textContent = `Regulatory operating fee (${pctText(country.regFee)})`;
+  els.feeReg.textContent = fmt(fees.regFee);
+
+  els.feeAdsRow.hidden = !(etsyAdsRate + offsiteRate > 0);
+  els.feeAds.textContent = fmt(fees.ads);
+
+  els.feeVatRow.hidden = !(country.vat > 0);
+  els.feeVatLabel.textContent = `VAT on fees (${country.vat}%)`;
+  els.feeVat.textContent = fmt(fees.vat);
+}
+
+function renderPayoutBar({ revenue, totalEtsyFees, totalCosts, netProfit }) {
+  const profit = Math.max(0, netProfit);
+  const denom = totalCosts + totalEtsyFees + profit;
+  const w = (v) => (revenue > 0 && denom > 0 ? (v / denom) * 100 : 0).toFixed(1) + "%";
+  els.barCosts.style.width = w(totalCosts);
+  els.barFees.style.width = w(totalEtsyFees);
+  els.barProfit.style.width = w(profit);
 }
 
 function applyMarginClass(el, margin, cat) {
@@ -524,18 +581,6 @@ function applyMarginClass(el, margin, cat) {
 // ---------- Advisor ----------
 function renderAdvisor({ inp, country, etsyAdsRate, offsiteRate, revenue, totalEtsyFees, netProfit, margin }) {
   const cat = inp.cat;
-  const marginPct = (margin * 100).toFixed(1);
-
-  // Summary strip
-  els.advNetProfit.textContent = fmt(netProfit);
-  els.advNetProfit.classList.toggle("negative", netProfit < 0);
-  els.advRevenue.textContent = fmt(revenue);
-  els.advFees.textContent = fmt(totalEtsyFees);
-  els.advCosts.textContent = fmt(inp.totalCosts);
-  els.advMarginStat.textContent = marginPct + "%";
-  els.advMarginStat.classList.remove("red", "amber", "green");
-  applyMarginClass(els.advMarginStat, margin, cat);
-
   // Benchmark text
   const benchLabel = `${(cat.benchLo * 100).toFixed(0)}–${(cat.benchHi * 100).toFixed(0)}%`;
   els.recoBenchmark.textContent = `${cat.name} benchmark: ${benchLabel}`;
@@ -555,6 +600,7 @@ function renderAdvisor({ inp, country, etsyAdsRate, offsiteRate, revenue, totalE
   els.priceLow.textContent = fmt(pLow);
   els.priceMid.textContent = fmt(pMid);
   els.priceHigh.textContent = fmt(pHigh);
+  priceTargets = { breakeven: breakEven, low: pLow, mid: pMid, high: pHigh };
 
   // Render recommendation using benchmark-aware target
   renderRecommendation({ inp, netProfit, margin, cat, pBenchLo: pLow });
@@ -673,11 +719,13 @@ function renderBreakdown({ inp, totalEtsyFees }) {
 function renderGoal({ netProfit }) {
   const goal = parseFloat(els.goalInput.value) || 500;
   if (!isFinite(netProfit) || netProfit <= 0) {
-    els.goalResult.textContent = "Need a positive net profit first.";
+    els.goalResult.textContent = "Not reachable yet";
+    els.goalSub.textContent = "You need a positive net profit per order first.";
     return;
   }
   const sales = Math.ceil(goal / netProfit);
-  els.goalResult.innerHTML = `At ${fmt(netProfit)}/order, that's <strong>${sales} sales/month</strong>.`;
+  els.goalResult.textContent = `${sales} sales/month`;
+  els.goalSub.textContent = `At ${fmt(netProfit)} profit per order.`;
 }
 
 function renderAdsImpact({ inp, country, revenue, netProfit }) {

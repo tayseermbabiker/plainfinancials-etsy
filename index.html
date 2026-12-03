@@ -16,28 +16,28 @@
   <meta name="description" content="The only Etsy calculator built for non-US sellers. Category-aware margins, real cost inputs, and actionable pricing advice." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <div class="app">
-    <header class="header">
+  <div class="container">
+    <header class="topbar">
       <div class="brand">
-        <span class="brand-parent">PlainFinancials</span>
-        <span class="brand-sep">/</span>
-        <span class="brand-product">Etsy Calculator</span>
+        <span class="brand-name">PlainFinancials</span>
+        <span class="brand-slash">/</span>
+        <span class="brand-tool">Etsy Calculator</span>
       </div>
-      <nav class="tabs" role="tablist">
+      <nav class="mode-switch" role="tablist">
         <button class="tab active" data-tab="standard" role="tab" aria-selected="true">Standard</button>
-        <button class="tab" data-tab="advisor" role="tab" aria-selected="false">Advisor</button>
+        <button class="tab" data-tab="advisor" role="tab" aria-selected="false">Advisor <span class="pro-badge">Pro</span></button>
       </nav>
       <div class="auth-slot" id="authSlot"></div>
     </header>
 
-    <main class="main">
+    <main class="main-grid">
       <!-- Left: Inputs -->
-      <section class="panel inputs-panel">
+      <section class="card input-panel">
         <div class="field">
           <label for="category">What do you sell?</label>
           <select id="category"></select>
@@ -54,55 +54,54 @@
           <input type="number" id="shippingCharged" value="4.75" step="0.01" min="0" />
         </div>
 
-        <!-- Simple cost field — shown on Standard tab -->
+        <!-- Simple cost field — Standard tab -->
         <div class="field" id="rowCostSimple">
           <label for="costSimple">Cost of item ($)</label>
           <input type="number" id="costSimple" value="11.95" step="0.01" min="0" />
           <div class="field-hint" id="costSimpleHint">Your all-in cost per unit — materials, packaging, your time, everything.</div>
         </div>
 
-        <!-- Detailed cost block — shown on Advisor tab -->
+        <!-- Detailed cost block — Advisor tab -->
         <div class="cost-block">
-          <div class="cost-block-header">
+          <div class="cost-block-inner">
             <div class="cost-block-title">Your real cost per item</div>
-            <div class="cost-block-sub">Most sellers under-count this. Fill in all three.</div>
-          </div>
+            <div class="cost-block-sub">Most sellers under-count this. Fill in every line.</div>
 
-          <div class="field compact" id="rowMaterials">
-            <label for="materials" id="materialsLabel">Materials ($)</label>
-            <input type="number" id="materials" value="6.50" step="0.01" min="0" />
-            <div class="field-hint" id="materialsHint">Wax, fabric, ink, beads — the stuff the product is made of.</div>
-          </div>
-
-          <div class="field compact" id="rowPackaging">
-            <label for="packaging">Packaging ($)</label>
-            <input type="number" id="packaging" value="1.70" step="0.01" min="0" />
-            <div class="field-hint" id="packagingHint">Box, mailer, label, tissue, thank-you card.</div>
-          </div>
-
-          <div class="field compact" id="rowLabor">
-            <div class="labor-row">
-              <div class="labor-col">
-                <label for="laborHours">Labor (hrs)</label>
-                <input type="number" id="laborHours" value="0.25" step="0.05" min="0" />
-              </div>
-              <div class="labor-col">
-                <label for="laborRate">Rate ($/hr)</label>
-                <input type="number" id="laborRate" value="15" step="1" min="0" />
-              </div>
+            <div class="field compact" id="rowMaterials">
+              <label for="materials" id="materialsLabel">Materials ($)</label>
+              <input type="number" id="materials" value="6.50" step="0.01" min="0" />
+              <div class="field-hint" id="materialsHint">Wax, fabric, ink, beads — the stuff the product is made of.</div>
             </div>
-            <div class="field-hint" id="laborHint">Your time has a cost. 15 min × $15 = $3.75.</div>
-          </div>
 
-          <div class="field compact" id="rowEquipment" hidden>
-            <label for="equipment" id="equipmentLabel">Equipment recovery ($)</label>
-            <input type="number" id="equipment" value="0" step="0.01" min="0" />
-            <div class="field-hint" id="equipmentHint">Press/printer cost ÷ expected lifetime sales.</div>
-          </div>
+            <div class="field compact" id="rowPackaging">
+              <label for="packaging">Packaging ($)</label>
+              <input type="number" id="packaging" value="1.70" step="0.01" min="0" />
+              <div class="field-hint" id="packagingHint">Box, mailer, label, tissue, thank-you card.</div>
+            </div>
 
-          <div class="cost-block-total">
-            <span class="total-label">Total cost per item</span>
-            <span class="total-value" id="costSubtotal">$11.95</span>
+            <div class="field compact" id="rowLabor">
+              <div class="input-grid-2">
+                <div>
+                  <label for="laborHours">Labor (hrs)</label>
+                  <input type="number" id="laborHours" value="0.25" step="0.05" min="0" />
+                </div>
+                <div>
+                  <label for="laborRate">Rate ($/hr)</label>
+                  <input type="number" id="laborRate" value="15" step="1" min="0" />
+                </div>
+              </div>
+              <div class="field-hint" id="laborHint">Your time has a cost. 15 min × $15 = $3.75.</div>
+            </div>
+
+            <div class="field compact" id="rowEquipment" hidden>
+              <label for="equipment" id="equipmentLabel">Equipment recovery ($)</label>
+              <input type="number" id="equipment" value="0" step="0.01" min="0" />
+              <div class="field-hint" id="equipmentHint">Press/printer cost ÷ expected lifetime sales.</div>
+            </div>
+          </div>
+          <div class="cost-subtotal-bar">
+            <span>Total cost per item</span>
+            <span id="costSubtotal">$11.95</span>
           </div>
         </div>
 
@@ -117,162 +116,144 @@
         </div>
 
         <div class="field">
-          <div class="field-label-standalone">Advertising</div>
-          <div class="check-row">
-            <input type="checkbox" id="etsyAds" />
-            <label for="etsyAds">Running Etsy Ads (on-site, PPC)</label>
+          <div class="field-label">Advertising</div>
+          <div class="checkbox-group">
+            <label class="checkbox-row"><input type="checkbox" id="etsyAds" /><span>Running Etsy Ads (on-site, PPC)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="offsiteAds" /><span>Shop earns over $10k/year</span></label>
           </div>
-          <div class="check-row">
-            <input type="checkbox" id="offsiteAds" />
-            <label for="offsiteAds">Shop earns over $10k/year</label>
-          </div>
-          <div class="field-hint">Each applies independently. Over $10k triggers mandatory 15% offsite fee on ad-attributed orders.</div>
+          <div class="field-hint">Each applies independently. Over $10k triggers a mandatory 15% offsite fee on ad-attributed orders.</div>
         </div>
       </section>
 
       <!-- Right: Results -->
-      <section class="panel results-panel">
-        <!-- Standard view -->
-        <div class="results-standard" id="resultsStandard">
-          <div class="summary-row simple">
-            <div class="summary-left">
-              <div class="summary-label">Net profit</div>
-              <div class="summary-profit" id="netProfit">$3.66</div>
-              <span class="margin-badge" id="marginBadge">15.0%</span>
-              <div class="benchmark-line" id="standardBenchmark"></div>
+      <section class="results-stack">
+        <!-- Hero profit card (shared by both tabs) -->
+        <div class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <div class="eyebrow">Net profit</div>
+              <div class="profit-figure" id="netProfit">$3.66</div>
+              <span class="benchmark-pill" id="marginBadge">15.0%</span>
             </div>
-            <div class="summary-right">
-              <div class="stat-item">
-                <div class="stat-label">Revenue</div>
-                <div class="stat-value" id="revenue">$24.43</div>
+            <div class="hero-stats">
+              <div class="stat-col">
+                <div class="eyebrow">Revenue</div>
+                <div class="stat-val" id="revenue">$24.43</div>
               </div>
-              <div class="divider-v"></div>
-              <div class="stat-item">
-                <div class="stat-label">Fees</div>
-                <div class="stat-value" id="totalFees">$4.07</div>
+              <div class="stat-col">
+                <div class="eyebrow">Fees</div>
+                <div class="stat-val" id="totalFees">$4.07</div>
               </div>
-              <div class="divider-v"></div>
-              <div class="stat-item">
-                <div class="stat-label">Costs</div>
-                <div class="stat-value" id="totalCosts">$16.70</div>
+              <div class="stat-col">
+                <div class="eyebrow">Costs</div>
+                <div class="stat-val" id="totalCosts">$16.70</div>
               </div>
             </div>
           </div>
 
-          <div class="accuracy-hint">
-            <span class="accuracy-text">Most sellers miss packaging, their time, and equipment wear — typically another $3–5/order.</span>
-            <button type="button" class="accuracy-link" id="goAdvisor">Advisor breaks it down →</button>
+          <div class="payout-bar" role="img" aria-label="Where each sale goes: costs, Etsy fees, net profit">
+            <div class="bar-seg seg-costs" id="barCosts"></div>
+            <div class="bar-seg seg-fees" id="barFees"></div>
+            <div class="bar-seg seg-profit" id="barProfit"></div>
+          </div>
+          <div class="payout-legend">
+            <span class="legend-item"><span class="dot dot-costs"></span>Costs</span>
+            <span class="legend-item"><span class="dot dot-fees"></span>Etsy fees</span>
+            <span class="legend-item"><span class="dot dot-profit"></span>Net profit</span>
+          </div>
+
+          <!-- Standard-only: fee breakdown + upsell -->
+          <div id="resultsStandard">
+            <div class="fee-breakdown">
+              <div class="eyebrow">Etsy fee breakdown</div>
+              <div class="fee-row"><span>Listing renewal (per sale)</span><span id="feeListing">—</span></div>
+              <div class="fee-row"><span>Transaction fee (6.5%)</span><span id="feeTransaction">—</span></div>
+              <div class="fee-row"><span id="feeProcessingLabel">Payment processing</span><span id="feeProcessing">—</span></div>
+              <div class="fee-row" id="feeRegRow" hidden><span id="feeRegLabel">Regulatory operating fee</span><span id="feeReg">—</span></div>
+              <div class="fee-row" id="feeAdsRow" hidden><span>Advertising</span><span id="feeAds">—</span></div>
+              <div class="fee-row" id="feeVatRow" hidden><span id="feeVatLabel">VAT on fees</span><span id="feeVat">—</span></div>
+            </div>
+
+            <div class="upgrade-banner">
+              <p>Most sellers miss packaging, their time, and equipment wear — typically another $3–5/order.</p>
+              <button type="button" class="btn-emerald" id="goAdvisor">See the Advisor →</button>
+            </div>
           </div>
         </div>
 
         <!-- Advisor view -->
-        <div class="results-advisor" id="resultsAdvisor" hidden>
-          <div class="advisor-panel" id="advisorStack">
-
-            <!-- Summary strip -->
-            <div class="summary-row simple">
-              <div class="summary-left">
-                <div class="summary-label">Net profit</div>
-                <div class="summary-profit" id="advNetProfit">$3.66</div>
-                <span class="margin-badge" id="advMarginStat">15.0%</span>
+        <div class="results-stack" id="resultsAdvisor" hidden>
+          <div class="results-stack advisor-panel" id="advisorStack">
+            <!-- Visible to free users -->
+            <div class="advisor-row-2">
+              <div class="card sub-card">
+                <div class="eyebrow">Price targets <span class="eyebrow-sub">item price · click to apply</span></div>
+                <button type="button" class="target-row" data-target="breakeven"><span>Break-even</span><strong id="priceBreakEven">—</strong></button>
+                <button type="button" class="target-row" data-target="low"><span id="priceTierLow">Low</span><strong id="priceLow">—</strong></button>
+                <button type="button" class="target-row sweet-spot" data-target="mid"><span><span id="priceTierMid">Mid</span><span class="sweet-pill">Sweet spot</span></span><strong id="priceMid">—</strong></button>
+                <button type="button" class="target-row" data-target="high"><span id="priceTierHigh">High</span><strong id="priceHigh">—</strong></button>
               </div>
-              <div class="summary-right">
-                <div class="stat-item">
-                  <div class="stat-label">Revenue</div>
-                  <div class="stat-value" id="advRevenue">$24.43</div>
-                </div>
-                <div class="divider-v"></div>
-                <div class="stat-item">
-                  <div class="stat-label">Fees</div>
-                  <div class="stat-value" id="advFees">$4.07</div>
-                </div>
-                <div class="divider-v"></div>
-                <div class="stat-item">
-                  <div class="stat-label">Costs</div>
-                  <div class="stat-value" id="advCosts">$16.70</div>
-                </div>
+
+              <div class="card sub-card">
+                <div class="eyebrow">Where your margin goes</div>
+                <div class="margin-row" id="breakdownMaterialsRow"><span id="breakdownMaterialsLabel">Materials</span><span class="breakdown-value" id="breakdownMaterials">—</span></div>
+                <div class="margin-row" id="breakdownPackagingRow"><span>Packaging</span><span class="breakdown-value" id="breakdownPackaging">—</span></div>
+                <div class="margin-row" id="breakdownLaborRow"><span>Your labor</span><span class="breakdown-value" id="breakdownLabor">—</span></div>
+                <div class="margin-row" id="breakdownEquipmentRow" hidden><span>Equipment</span><span class="breakdown-value" id="breakdownEquipment">—</span></div>
+                <div class="margin-row"><span>Etsy fees</span><span class="breakdown-value" id="breakdownFees">—</span></div>
+                <div class="margin-row" id="breakdownShippingRow"><span>Shipping gap</span><span class="breakdown-value" id="breakdownShipping">—</span></div>
               </div>
             </div>
 
-            <!-- Targets + breakdown — VISIBLE to free users -->
-            <div class="cards-grid">
-              <div class="card">
-                <div class="card-label">Price targets <span class="card-label-sub">item price only</span></div>
-                <div class="card-rows">
-                  <div class="price-row"><span class="price-tier">Break-even</span><span class="price-val" id="priceBreakEven">—</span></div>
-                  <div class="price-row"><span class="price-tier" id="priceTierLow">Low</span><span class="price-val" id="priceLow">—</span></div>
-                  <div class="price-row"><span class="price-tier" id="priceTierMid">Mid</span><span class="price-val highlight" id="priceMid">—</span></div>
-                  <div class="price-row"><span class="price-tier" id="priceTierHigh">High</span><span class="price-val" id="priceHigh">—</span></div>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-label">Where your margin goes</div>
-                <div class="card-rows">
-                  <div class="breakdown-row" id="breakdownMaterialsRow"><span id="breakdownMaterialsLabel">Materials</span><span class="breakdown-value" id="breakdownMaterials">—</span></div>
-                  <div class="breakdown-row" id="breakdownPackagingRow"><span>Packaging</span><span class="breakdown-value" id="breakdownPackaging">—</span></div>
-                  <div class="breakdown-row" id="breakdownLaborRow"><span>Your labor</span><span class="breakdown-value" id="breakdownLabor">—</span></div>
-                  <div class="breakdown-row" id="breakdownEquipmentRow" hidden><span>Equipment</span><span class="breakdown-value" id="breakdownEquipment">—</span></div>
-                  <div class="breakdown-row"><span>Etsy fees</span><span class="breakdown-value" id="breakdownFees">—</span></div>
-                  <div class="breakdown-row" id="breakdownShippingRow"><span>Shipping gap</span><span class="breakdown-value" id="breakdownShipping">—</span></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Inline upsell card — sits between visible numbers and locked depth -->
+            <!-- Upsell -->
             <div class="paywall" id="paywall">
-              <div class="paywall-inner">
-                <div class="paywall-tag">Advisor</div>
-                <div class="paywall-title">Get the analysis behind these numbers</div>
-                <div class="paywall-pitch">Category-specific advice, monthly goal calculator, offsite ads impact, and the costs most sellers forget.</div>
-                <div class="paywall-sub">$3.99/month · or $29/year (4 months free)</div>
-                <button type="button" class="paywall-btn" id="paywallCta">Create account</button>
-                <div class="paywall-foot">Already have an account? <button type="button" class="auth-link" id="paywallLogin">Log in</button></div>
-                <div class="paywall-billed">Billed by PlainFinancials · secure checkout via Lemon Squeezy</div>
-              </div>
+              <div class="paywall-tag">Advisor</div>
+              <div class="paywall-title">Get the analysis behind these numbers</div>
+              <div class="paywall-pitch">Category-specific advice, monthly goal calculator, offsite ads impact, and the costs most sellers forget.</div>
+              <div class="paywall-sub">$3.99/month · or $29/year (4 months free)</div>
+              <button type="button" class="btn-emerald paywall-btn" id="paywallCta">Create account</button>
+              <div class="paywall-foot">Already have an account? <button type="button" class="auth-link" id="paywallLogin">Log in</button></div>
+              <div class="paywall-billed">Billed by PlainFinancials · secure checkout via Lemon Squeezy</div>
             </div>
 
-            <!-- Recommendation — header visible, content locked -->
-            <div class="reco-card" id="recoCard">
-              <div class="reco-header">
-                <div class="reco-tag">Recommendation <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-                <div class="reco-benchmark" id="recoBenchmark">Handmade benchmark: 25–35%</div>
-              </div>
+            <!-- Recommendation -->
+            <div class="card reco-card" id="recoCard">
+              <div class="eyebrow">Recommendation <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> · <span id="recoBenchmark">Handmade benchmark: 25–35%</span></div>
               <div class="advisor-locked-content">
-                <div class="reco-title" id="recoTitle"></div>
-                <div class="reco-text" id="recoText"></div>
+                <h3 class="reco-title" id="recoTitle"></h3>
+                <p class="reco-text" id="recoText"></p>
               </div>
             </div>
 
-            <!-- Goal + ads impact — headers visible, content locked -->
-            <div class="cards-grid">
-              <div class="card">
-                <div class="card-label">Monthly income goal <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <!-- Goal + offsite -->
+            <div class="advisor-row-2">
+              <div class="card sub-card">
+                <div class="eyebrow">Monthly income goal <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
                 <div class="advisor-locked-content">
-                  <div class="goal-input-row">
-                    <span>I want to earn</span>
-                    <span class="goal-dollar">$</span>
+                  <div class="big-metric" id="goalResult">—</div>
+                  <div class="inline-goal">
+                    <span>To earn $</span>
                     <input type="number" id="goalInput" value="500" min="0" step="50" />
                     <span>/mo</span>
                   </div>
-                  <div class="card-sub" id="goalResult">—</div>
+                  <div class="field-hint" id="goalSub"></div>
                 </div>
               </div>
 
-              <div class="card">
-                <div class="card-label">Offsite ads impact <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+              <div class="card sub-card offsite-card">
+                <div class="eyebrow">Offsite ads impact <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
                 <div class="advisor-locked-content">
-                  <div class="card-main" id="adsImpactMain">—</div>
-                  <div class="card-sub" id="adsImpactSub">—</div>
+                  <div class="big-metric" id="adsImpactMain">—</div>
+                  <div class="field-hint" id="adsImpactSub">—</div>
                 </div>
               </div>
             </div>
 
-            <!-- Did I forget anything — header visible, content locked -->
-            <div class="card forgot-card">
-              <div class="card-label">Did I forget anything? <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <!-- Did I forget anything -->
+            <div class="card sub-card">
+              <div class="eyebrow">Did I forget anything? <svg class="lock-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
               <div class="advisor-locked-content">
-                <ul class="forgot-list">
+                <ul class="checklist-grid">
                   <li><strong>Photography / props:</strong> backdrops, lighting, the first batch used for photos.</li>
                   <li><strong>Sample waste:</strong> trial runs, rejects, photos-only versions (~3% of materials).</li>
                   <li><strong>Returns allowance:</strong> 2–5% of revenue gets refunded or replaced.</li>
@@ -280,14 +261,14 @@
                   <li><strong>Software:</strong> Canva Pro, Photoshop, Cricut Access, design subs.</li>
                   <li><strong>Etsy Plus / Pattern:</strong> $10/mo + $15/mo if you use them.</li>
                 </ul>
-                <div class="card-sub forgot-sub">Add any of these to your cost inputs above if they apply.</div>
+                <div class="field-hint">Add any of these to your cost inputs if they apply.</div>
               </div>
             </div>
 
-            <!-- Cross-sell strip -->
+            <!-- Cross-sell -->
             <div class="crosssell">
-              <span class="crosssell-text">Run more than just Etsy? Get your first full business financial report free.</span>
-              <a class="crosssell-link" href="https://plainfinancials.com" target="_blank" rel="noopener">Try PlainFinancials <span class="arrow-right">→</span></a>
+              <span>Run more than just Etsy? Get your first full business financial report free.</span>
+              <a href="https://plainfinancials.com" target="_blank" rel="noopener">Try PlainFinancials →</a>
             </div>
           </div>
         </div>
@@ -329,7 +310,7 @@
           <input type="password" id="authPassword" autocomplete="current-password" minlength="6" required />
         </div>
         <div class="auth-error" id="authError"></div>
-        <button type="submit" class="auth-submit" id="authSubmit">Create account</button>
+        <button type="submit" class="btn-emerald auth-submit" id="authSubmit">Create account</button>
       </form>
       <div class="auth-toggle">
         <span id="authToggleText">Already have an account?</span>
