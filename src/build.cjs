@@ -431,8 +431,9 @@ const offsiteBody = `
       <h2>Can you opt out?</h2>
       <p>Only while your shop has always made less than US$10,000 in any 365 days, and you do it from your Shop Manager. Once you cross US$10,000 you're in for good, but at the lower 12% rate.</p>
 
-      <h2>Is it worth it? Three scenarios</h2>
-      <p><strong>Healthy margin.</strong> A ${usd(40)} order (${usd(35)} item + ${usd(5)} shipping) that costs you ${usd(25)} in total makes ${usd(worthNo.netProfit)} normally. From an Offsite Ad it makes ${usd(worthAd.netProfit)}. Less profit, but still a sale you might not have had, so most sellers keep the ads on.</p>
+      <h2>Is it worth it? Four scenarios</h2>
+      <p><strong>Typical margin.</strong> A ${usd(40)} order (${usd(35)} item + ${usd(5)} shipping) that costs you ${usd(25)} in total makes ${usd(worthNo.netProfit)} normally but only ${usd(worthAd.netProfit)} from an Offsite Ad. Still a profit, and possibly a buyer you'd never have reached, but the ad takes more than half of it. Worth keeping only if the ads bring new buyers rather than people who'd have found you anyway.</p>
+      <p><strong>Healthy margin.</strong> If the same item cost you ${usd(15)} in total, you'd make ${usd(worthNo.netProfit + 10)} normally and ${usd(worthAd.netProfit + 10)} from an Offsite Ad. The fee stings less, and ads usually pay their way.</p>
       <p><strong>Thin margin.</strong> If your profit before the ad fee is below 15% of the order (12% for bigger shops), every Offsite Ads order loses money. Raise your price, or opt out if you can.</p>
       <p><strong>Big-ticket items.</strong> On orders above ${usd(capAt15)} the US$100 cap kicks in, so the fee is a smaller share of the order. Offsite Ads are often good value for expensive items.</p>
       <p>Want the full picture, including Etsy Ads and your other costs? Use the <a href="./">Etsy fee &amp; profit calculator</a> and tick "This order came from an Offsite Ad", or read <a href="how-much-does-etsy-take/">how much Etsy takes in total</a>.</p>

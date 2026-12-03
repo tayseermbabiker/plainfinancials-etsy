@@ -523,7 +523,7 @@ function renderTargetMargin(base) {
   const ok = isFinite(price) && m < 1;
   els.targetPrice.textContent = ok ? fmt(price) : "not reachable";
   els.applyTarget.disabled = !ok;
-  const disc = base.discountPct > 0 ? ` That's before your ${base.discountPct}% discount.` : "";
+  const disc = base.discountPct > 0 ? ` This is the listing price; buyers pay ${base.discountPct}% less.` : "";
   els.targetHint.textContent = ok
     ? `Covers every fee above plus your costs.${disc}`
     : "Fees and costs make this margin impossible at any price. Try a lower target.";
