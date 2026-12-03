@@ -40,7 +40,8 @@
     const fmt = moneyFormatter(country.currency);
     const rate = fx(country);
 
-    const itemPrice = Math.max(0, input.itemPrice || 0);
+    const discount = Math.min(Math.max(0, input.discountPct || 0), 100) / 100;
+    const itemPrice = Math.max(0, input.itemPrice || 0) * (1 - discount); // what the buyer pays for the item
     const shipping = Math.max(0, input.shippingCharged || 0);
     const orderTotal = itemPrice + shipping; // fee base: item + shipping (+ gift wrap)
 
@@ -98,7 +99,8 @@
     };
   }
 
-  // Item price needed to reach a target margin (binary search on the engine itself).
+  // Listing price needed to reach a target margin (binary search on the engine
+  // itself, so any discount in `input` is applied the same way).
   function solveItemPrice(targetMargin, input) {
     let lo = 0, hi = 1e9;
     for (let i = 0; i < 100; i++) {

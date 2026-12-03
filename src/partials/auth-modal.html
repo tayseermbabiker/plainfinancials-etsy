@@ -1,0 +1,30 @@
+  <!-- Auth Modal -->
+  <div class="modal" id="authModal" data-mode="signup" hidden>
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="authClose" aria-label="Close">×</button>
+      <div class="modal-header">
+        <div class="modal-title" id="authTitle">Create your account</div>
+        <div class="modal-sub" id="authSub">Unlock the Advisor — $3.99/mo or $29/yr</div>
+      </div>
+      <form id="authForm" class="auth-form">
+        <div class="field" id="nameField">
+          <label for="authName">Your name</label>
+          <input type="text" id="authName" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="authEmail">Email</label>
+          <input type="email" id="authEmail" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" autocomplete="current-password" minlength="6" required />
+        </div>
+        <div class="auth-error" id="authError"></div>
+        <button type="submit" class="btn-emerald auth-submit" id="authSubmit">Create account</button>
+      </form>
+      <div class="auth-toggle">
+        <span id="authToggleText">Already have an account?</span>
+        <button type="button" class="auth-link" id="authToggleBtn">Log in</button>
+      </div>
+    </div>
+  </div>

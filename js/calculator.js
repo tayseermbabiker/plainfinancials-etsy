@@ -131,6 +131,7 @@ const els = {};
   "priceTierHigh", "priceLow", "priceMid", "priceHigh", "breakdownMaterials", "breakdownPackaging",
   "breakdownLabor", "breakdownLaborRow", "breakdownFees", "breakdownShipping", "breakdownShippingRow",
   "goalInput", "goalResult", "goalSub", "adsImpactMain", "adsImpactSub",
+  "discountPct", "targetMargin", "targetPrice", "applyTarget", "targetHint",
 ].forEach((id) => { els[id] = $(id); });
 els.costBlock = document.querySelector(".cost-block");
 els.tabs = document.querySelectorAll(".tab");
@@ -187,6 +188,13 @@ function init() {
 
   els.tabs.forEach((tab) => tab.addEventListener("click", () => switchTab(tab.dataset.tab)));
 
+  if (els.applyTarget) els.applyTarget.addEventListener("click", () => {
+    const p = priceTargets.custom;
+    if (!isFinite(p)) return;
+    els.salePrice.value = roundMoney(p);
+    calculate();
+  });
+
   const goAdv = $("goAdvisor");
   if (goAdv) goAdv.addEventListener("click", () => switchTab("advisor"));
 
@@ -224,7 +232,7 @@ function init() {
   });
 
   [
-    els.salePrice, els.costSimple, els.materials, els.packaging, els.laborHours, els.laborRate,
+    els.salePrice, els.discountPct, els.targetMargin, els.costSimple, els.materials, els.packaging, els.laborHours, els.laborRate,
     els.equipment, els.buyer, els.etsyAds, els.etsyAdsRate, els.offsiteAds, els.shopSize,
     els.currencyConversion, els.vatRegistered, els.goalInput,
   ].forEach((el) => {
@@ -421,6 +429,7 @@ function engineInput(inp, overrides = {}) {
   return {
     country: currentCountry(),
     itemPrice: inp.salePrice,
+    discountPct: num(els.discountPct),
     shippingCharged: inp.shippingCharged,
     itemCost: inp.itemCost,
     shippingCost: inp.shippingCost,
@@ -443,6 +452,7 @@ function calculate() {
   renderHero(r, inp.cat);
   renderFeeLines(r);
   renderPayoutBar(r);
+  renderTargetMargin(base);
   renderAdvisor(inp, base, r);
 }
 
@@ -505,6 +515,20 @@ function renderPayoutBar(r) {
   els.barProfit.style.width = w(profit);
 }
 
+function renderTargetMargin(base) {
+  if (!els.targetMargin) return;
+  const m = num(els.targetMargin) / 100;
+  const price = EtsyEngine.solveItemPrice(m, base);
+  priceTargets.custom = price;
+  const ok = isFinite(price) && m < 1;
+  els.targetPrice.textContent = ok ? fmt(price) : "not reachable";
+  els.applyTarget.disabled = !ok;
+  const disc = base.discountPct > 0 ? ` That's before your ${base.discountPct}% discount.` : "";
+  els.targetHint.textContent = ok
+    ? `Covers every fee above plus your costs.${disc}`
+    : "Fees and costs make this margin impossible at any price. Try a lower target.";
+}
+
 // ---------- Advisor ----------
 function renderAdvisor(inp, base, r) {
   const cat = inp.cat;
@@ -521,7 +545,7 @@ function renderAdvisor(inp, base, r) {
   els.priceLow.textContent = fmt(pLow);
   els.priceMid.textContent = fmt(pMid);
   els.priceHigh.textContent = fmt(pHigh);
-  priceTargets = { breakeven: breakEven, low: pLow, mid: pMid, high: pHigh };
+  priceTargets = { ...priceTargets, breakeven: breakEven, low: pLow, mid: pMid, high: pHigh };
 
   renderRecommendation({ inp, netProfit: r.netProfit, margin: r.margin, cat, pBenchLo: pLow });
   renderBreakdown(inp, r.totalFees);
